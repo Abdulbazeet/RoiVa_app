@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "20462417458",
+    "project_id": "oviora",
+    "storage_bucket": "oviora.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:20462417458:android:f72263cb47392274a62e2b",
+        "android_client_info": {
+          "package_name": "com.example.oviora"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "20462417458-2lqle8i0k4scun3g4nqu52uli9l9lsqr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.oviora",
+            "certificate_hash": "d4ef9ff37c5f7a66d4976709f347667f70804fab"
+          }
+        },
+        {
+          "client_id": "20462417458-egrr530tjirfgkphs5eugjijsirjqsjl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5PTPSUdu-8Fw0h5Ne73-rDX14TxXGM08"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "20462417458-egrr530tjirfgkphs5eugjijsirjqsjl.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "20462417458-g5dsoj994mlm1l4qb93mfnfisq9qvknt.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.oviora"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
