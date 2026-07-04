@@ -4,15 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:oviora/database/app_database.dart';
 import 'package:oviora/features/calendar/notifier/calendar_notifier.dart';
-import 'package:oviora/features/calendar/repository/calendar_repo.dart';
 import 'package:oviora/features/calendar/widget/day_symptoms.dart';
 import 'package:oviora/features/calendar/widget/exercise_calendar.dart';
 import 'package:oviora/features/calendar/widget/health_metrics.dart';
 import 'package:oviora/features/calendar/widget/meal_calendar.dart';
-import 'package:oviora/features/insights/widgets/cycle_history.dart';
-import 'package:oviora/features/calendar/widget/cycle_insights.dart';
 import 'package:oviora/features/calendar/widget/emoji_history.dart';
-import 'package:oviora/widgets/period_info.dart';
+import 'package:oviora/model/cycle_prediction.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 class Calendar extends ConsumerStatefulWidget {
@@ -56,13 +53,132 @@ class _CalendarState extends ConsumerState<Calendar> {
     }
   }
 
-  Widget _eventDayCell({
+  Color _fertilityColor(FertilityDayType fertilityType) {
+    switch (fertilityType) {
+      case FertilityDayType.fertile:
+        return const Color(0xFF2BB3A3);
+      case FertilityDayType.ovulation:
+        return const Color(0xFFF4A7B9);
+    }
+  }
+
+  Widget _legendItem({
+    required BuildContext context,
+    required String label,
+    required Color color,
+    bool isDashed = false,
+    bool isOvulation = false,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .05),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 14,
+            width: 14,
+            decoration: BoxDecoration(
+              color: isDashed || isOvulation
+                  ? Colors.transparent
+                  : color.withValues(alpha: .9),
+              shape: BoxShape.circle,
+              border: isDashed
+                  ? DashedBorder(color: color, dashGap: 2)
+                  : isOvulation
+                  ? Border.all(color: color, width: 2)
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: isOvulation
+                ? Container(
+                    height: 5,
+                    width: 5,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  )
+                : null,
+          ),
+          SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 10,
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legend(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _legendItem(
+            context: context,
+            label: 'Heavy',
+            color: Colors.purple.shade900,
+          ),
+          SizedBox(width: 8),
+          _legendItem(
+            context: context,
+            label: 'Normal',
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          SizedBox(width: 8),
+          _legendItem(
+            context: context,
+            label: 'Light',
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .35),
+          ),
+          SizedBox(width: 8),
+          _legendItem(
+            context: context,
+            label: 'Spotting',
+            color: Theme.of(context).colorScheme.primary,
+            isDashed: true,
+          ),
+          SizedBox(width: 8),
+          _legendItem(
+            context: context,
+            label: 'Fertile',
+            color: _fertilityColor(FertilityDayType.fertile),
+          ),
+          SizedBox(width: 8),
+          _legendItem(
+            context: context,
+            label: 'Ovulation',
+            color: _fertilityColor(FertilityDayType.ovulation),
+            isOvulation: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cycleDayCell({
     required BuildContext context,
     required DateTime day,
-    required String eventType,
+    required String? eventType,
+    required FertilityDayType? fertilityType,
   }) {
-    final color = _eventColor(context, eventType);
-    final isSpotting = eventType.trim() == 'Spotting'.trim();
+    final eventColor = eventType == null
+        ? Colors.transparent
+        : _eventColor(context, eventType);
+    final fertilityColor = fertilityType == null
+        ? null
+        : _fertilityColor(fertilityType);
+    final isSpotting = eventType?.trim() == 'Spotting'.trim();
+    final isSelected = DateUtils.isSameDay(day, _selectedDay);
 
     final isToday = DateUtils.isSameDay(day, DateTime.now());
 
@@ -80,32 +196,39 @@ class _CalendarState extends ConsumerState<Calendar> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color:
-              // isToday
-              //     ? Colors.transparent
-              isSpotting ? Colors.transparent : color,
-          border:
-              //  isToday
-              //     ?
-              // Border.all(color: Colors.transparent, width: 2)
-              (isSpotting ? DashedBorder(color: color, dashGap: 3) : null),
+          color: isSpotting
+              ? Colors.transparent
+              : eventType != null
+              ? eventColor
+              : fertilityColor?.withValues(alpha: .18) ?? Colors.transparent,
+          border: isSelected
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 2,
+                )
+              : isSpotting
+              ? DashedBorder(color: eventColor, dashGap: 3)
+              : fertilityColor != null
+              ? Border.all(color: fertilityColor, width: 1)
+              : null,
         ),
-        child: isToday
-            ? Column(
-                mainAxisSize: .min,
-                crossAxisAlignment: .center,
-                mainAxisAlignment: .center,
-                children: [
-                  Text(
-                    '${day.day} ',
-                    textAlign: TextAlign.center,
-
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${day.day} ',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
                   ),
-                  //  SizedBox(height: 5),
+                ),
+                if (isToday)
                   Container(
                     width: 6,
                     height: 6,
@@ -114,30 +237,198 @@ class _CalendarState extends ConsumerState<Calendar> {
                       color: Colors.red,
                     ),
                   ),
-                ],
-              )
-            : Text(
-                '${day.day} ',
-                textAlign: TextAlign.center,
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+  Widget? _fertilityNote(BuildContext context, CyclePrediction? prediction) {
+    final selectedDay = _selectedDay;
+    if (selectedDay == null || prediction == null) {
+      return null;
+    }
+
+    final fertilityType = prediction.typeFor(selectedDay);
+    if (fertilityType == null) {
+      return null;
+    }
+
+    final title = fertilityType == FertilityDayType.ovulation
+        ? 'Estimated ovulation'
+        : 'Predicted fertile window';
+    final date = DateFormat('d MMMM, yyyy').format(selectedDay);
+    final detail = prediction.isFallbackEstimate
+        ? 'Based on your last logged period and a 28-day cycle estimate.'
+        : 'Based on your logged period history and ${prediction.averageCycleLength}-day average cycle.';
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        color: Theme.of(context).colorScheme.surface.withValues(blue: .25),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 34,
+            width: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _fertilityColor(fertilityType).withValues(alpha: .2),
+              border: Border.all(color: _fertilityColor(fertilityType)),
+            ),
+            child: Icon(
+              fertilityType == FertilityDayType.ovulation
+                  ? Icons.favorite
+                  : Icons.eco,
+              size: 18,
+              color: _fertilityColor(fertilityType),
+            ),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
+                SizedBox(height: 4),
+                Text(
+                  '$date. $detail PCOS can make ovulation less predictable.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: .75),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _predictionSummary(
+    BuildContext context,
+    CyclePrediction? prediction,
+    AsyncValue<CyclePrediction?> predictionAsync,
+  ) {
+    final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .7),
+      fontWeight: FontWeight.w600,
+    );
+    final valueStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurface,
+      fontWeight: FontWeight.bold,
+    );
+
+    if (predictionAsync.isLoading) {
+      return SizedBox(
+        height: 48,
+        child: Center(
+          child: LinearProgressIndicator(
+            minHeight: 2,
+            color: _fertilityColor(FertilityDayType.fertile),
+          ),
+        ),
+      );
+    }
+
+    if (prediction == null) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .05),
+        ),
+        child: Text(
+          'Log a period to see your predicted fertile window.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: .75),
+          ),
+        ),
+      );
+    }
+
+    final ovulationDate = DateFormat(
+      'd MMM',
+    ).format(prediction.estimatedOvulationDate);
+    final fertileStart = DateFormat(
+      'd MMM',
+    ).format(prediction.fertileWindowStart);
+    final fertileEnd = DateFormat('d MMM').format(prediction.fertileWindowEnd);
+    final estimateText = prediction.isFallbackEstimate
+        ? '28-day estimate'
+        : '${prediction.averageCycleLength}-day average';
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .05),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Next ovulation', style: labelStyle),
+                SizedBox(height: 3),
+                Text(ovulationDate, style: valueStyle),
+              ],
+            ),
+          ),
+          Container(
+            height: 36,
+            width: 1,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: .12),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Fertile window', style: labelStyle),
+                SizedBox(height: 3),
+                Text('$fertileStart - $fertileEnd', style: valueStyle),
+              ],
+            ),
+          ),
+          Tooltip(
+            message: '$estimateText. PCOS can make ovulation less predictable.',
+            child: Icon(
+              Icons.info_outline,
+              size: 18,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: .6),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   String getCUrrentDate() {
-    String date = '';
-    String formatedDate = DateFormat('MMMM yyyy').format(_focusedDay);
-
-    setState(() {
-      date = formatedDate;
-    });
-    return date;
-    // String formatedDate
+    return DateFormat('MMMM yyyy').format(_focusedDay);
   }
 
   @override
@@ -145,6 +436,12 @@ class _CalendarState extends ConsumerState<Calendar> {
     final cycle = ref
         .watch(calendarNotifier.notifier)
         .getEventsForMonth(_focusedDay);
+    final predictionAsync = ref.watch(cyclePredictionProvider);
+    final cyclePrediction = switch (predictionAsync) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    final fertilityNote = _fertilityNote(context, cyclePrediction);
 
     // final insights = ref.watch(insightsProvider);
     // final history = ref.watch(cycleHistoryProvider);
@@ -216,36 +513,13 @@ class _CalendarState extends ConsumerState<Calendar> {
                                   ),
                             ),
                             SizedBox(height: 10),
-                            Row(
-                              children: [
-                                periodInfo(
-                                  context: context,
-                                  periodType: 'HEAVY',
-                                  color: Colors.purple.shade900,
-                                ),
-                                SizedBox(width: 15),
-                                periodInfo(
-                                  context: context,
-                                  periodType: 'NORMAL',
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                SizedBox(width: 15),
-                                periodInfo(
-                                  context: context,
-                                  periodType: 'LIGHT',
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primary.withValues(alpha: .25),
-                                ),
-                                SizedBox(width: 15),
-                                periodInfo(
-                                  context: context,
-                                  periodType: 'SPOTTING',
-                                  color: Theme.of(context).colorScheme.primary,
-                                  isSpool: true,
-                                ),
-                              ],
+                            _predictionSummary(
+                              context,
+                              cyclePrediction,
+                              predictionAsync,
                             ),
+                            SizedBox(height: 12),
+                            _legend(context),
                           ],
                         ),
                       ),
@@ -374,21 +648,35 @@ class _CalendarState extends ConsumerState<Calendar> {
                               prioritizedBuilder: (context, day, focusedDay) {
                                 final eventType =
                                     eventMap[DateUtils.dateOnly(day)];
-                                if (eventType == null) return null;
-                                return _eventDayCell(
+                                final fertilityType = cyclePrediction?.typeFor(
+                                  day,
+                                );
+                                if (eventType == null &&
+                                    fertilityType == null) {
+                                  return null;
+                                }
+                                return _cycleDayCell(
                                   context: context,
                                   day: day,
                                   eventType: eventType,
+                                  fertilityType: fertilityType,
                                 );
                               },
                               outsideBuilder: (context, day, focusedDay) {
                                 final eventType =
                                     eventMap[DateUtils.dateOnly(day)];
-                                if (eventType == null) return null;
-                                return _eventDayCell(
+                                final fertilityType = cyclePrediction?.typeFor(
+                                  day,
+                                );
+                                if (eventType == null &&
+                                    fertilityType == null) {
+                                  return null;
+                                }
+                                return _cycleDayCell(
                                   context: context,
                                   day: day,
                                   eventType: eventType,
+                                  fertilityType: fertilityType,
                                 );
                               },
                             ),
@@ -398,6 +686,11 @@ class _CalendarState extends ConsumerState<Calendar> {
                     ],
                   ),
                 ),
+
+                if (fertilityNote != null) ...[
+                  SizedBox(height: 20),
+                  fertilityNote,
+                ],
 
                 SizedBox(height: 20),
                 exercise.when(

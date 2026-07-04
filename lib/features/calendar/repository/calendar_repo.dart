@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:oviora/config/abstract.dart';
 import 'package:oviora/database/app_database.dart';
+import 'package:oviora/model/cycle_prediction.dart';
 import 'package:oviora/model/daily_log.dart';
 
 class CalendarRepo {
@@ -45,14 +46,23 @@ class CalendarRepo {
         loggingStreak: 0,
       );
     }
-    final List<int> cycleLength = [];
-    for (int i = 1; i < events.length; i++) {
-      final currentDate = DateUtils.dateOnly(DateTime.parse(events[i].date));
-      final previousDate = DateUtils.dateOnly(
-        DateTime.parse(events[i - 1].date),
+    final periodStarts = CyclePrediction.periodStartsFromBleedingDates(
+      events.map((event) => DateTime.parse(event.date)).toList(),
+    );
+    if (periodStarts.length < 2) {
+      return CycleInsights(
+        average: 0,
+        longest: 0,
+        shortest: 0,
+        totalBleedingDays: events.length,
+        lastPeriod: DateUtils.dateOnly(DateTime.parse(events.last.date)),
+        loggingStreak: 0,
       );
-      final difference = currentDate.difference(previousDate).inDays;
-      cycleLength.add(difference);
+    }
+
+    final List<int> cycleLength = [];
+    for (int i = 1; i < periodStarts.length; i++) {
+      cycleLength.add(periodStarts[i].difference(periodStarts[i - 1]).inDays);
     }
     final average =
         cycleLength.reduce((value, element) => value + element) ~/
@@ -69,6 +79,18 @@ class CalendarRepo {
           events.length, // All fetched events are bleeding-related
       lastPeriod: lastPeriod,
       loggingStreak: 0,
+    );
+  }
+
+  Future<CyclePrediction?> getCyclePrediction() async {
+    final events =
+        await (_database.select(_database.cycleEvent)
+              ..where((tbl) => tbl.eventType.isNotIn(['No bleeding']))
+              ..orderBy([(t) => OrderingTerm(expression: t.date)]))
+            .get();
+
+    return CyclePrediction.fromBleedingDates(
+      events.map((event) => DateTime.parse(event.date)).toList(),
     );
   }
 
@@ -90,7 +112,7 @@ class CalendarRepo {
           .map((item) => EmojiInfo.fromJson(item as String))
           .toList();
     } catch (e) {
-      print('Error decoding emoji history: $e');
+      debugPrint('Error decoding emoji history: $e');
       return [];
     }
   }

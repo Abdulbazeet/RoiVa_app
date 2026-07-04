@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oviora/config/abstract.dart';
 import 'package:oviora/database/app_database.dart';
 import 'package:oviora/features/calendar/repository/calendar_repo.dart';
+import 'package:oviora/model/cycle_prediction.dart';
 import 'package:oviora/model/daily_log.dart';
 
 class CalendarNotifier extends AsyncNotifier<void> {
@@ -15,48 +16,27 @@ class CalendarNotifier extends AsyncNotifier<void> {
   }
 
   Future<List<CycleEventData>> getEventsForMonth(DateTime month) async {
-    try {
-      final events = await _cycleRepo.getEventsForMonth(month);
-      return events;
-    } catch (error, stackTrace) {
-      rethrow;
-    }
+    return _cycleRepo.getEventsForMonth(month);
   }
 
   Future<CycleInsights> getInsights() async {
-    try {
-      final length = await _cycleRepo.getInsights();
-      return length;
-    } catch (error, stackTrace) {
-      rethrow;
-    }
+    return _cycleRepo.getInsights();
+  }
+
+  Future<CyclePrediction?> getCyclePrediction() async {
+    return _cycleRepo.getCyclePrediction();
   }
 
   Future<List<EmojiInfo>> getEmojiHistory(DateTime date) async {
-    try {
-      final emojiHistory = await _cycleRepo.getEmojiHistory(date);
-      return emojiHistory;
-    } catch (error, stackTrace) {
-      rethrow;
-    }
+    return _cycleRepo.getEmojiHistory(date);
   }
 
   Future<List> getDaySymptoms(DateTime date) async {
-    try {
-      final symptoms = await _cycleRepo.getDaySymptoms(date);
-      return symptoms;
-    } catch (error, stackTrace) {
-      rethrow;
-    }
+    return _cycleRepo.getDaySymptoms(date);
   }
 
   Future<HealthMetrics> getHealthMetrics(DateTime date) async {
-    try {
-      final metrics = await _cycleRepo.getHealthMetrics(date);
-      return metrics;
-    } catch (error, stackTrace) {
-      rethrow;
-    }
+    return _cycleRepo.getHealthMetrics(date);
   }
 
   Future<MealModel> getMeal(DateTime date) async {
@@ -76,6 +56,11 @@ final calendarNotifier = AsyncNotifierProvider<CalendarNotifier, void>(
 final insightsProvider = FutureProvider<CycleInsights>((ref) async {
   final notifier = ref.watch(calendarNotifier.notifier);
   return await notifier.getInsights();
+});
+
+final cyclePredictionProvider = FutureProvider<CyclePrediction?>((ref) async {
+  final notifier = ref.watch(calendarNotifier.notifier);
+  return await notifier.getCyclePrediction();
 });
 
 // to return cycle history,
